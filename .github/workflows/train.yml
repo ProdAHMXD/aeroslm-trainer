@@ -1,0 +1,36 @@
+# Trains the AeroSLM code model for ~5.5 hours, four times a day, on GitHub's free runners.
+# Checkpoints and training data live in a private Hugging Face repo (secret HF_TOKEN, variable CHECKPOINT_REPO).
+name: Train AeroSLM
+
+on:
+  schedule:
+    - cron: "15 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Training minutes"
+        default: "320"
+
+concurrency:
+  group: train
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --omit=dev --no-audit --no-fund
+      - name: Train
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          CHECKPOINT_REPO: ${{ vars.CHECKPOINT_REPO }}
+          ROUNDS: "1"
+          ROUND_MINUTES: ${{ inputs.minutes || '320' }}
+          UPLOAD_MINUTES: "60"
+          TRAIN_ARGS: "--code-mb 80 --crawled 0 --nemotron-mb 0 --openfrontier-rows 0 --structured 0 --fineweb-mb 0 --dict-chunks 0 --batch 128 --workers 4"
+        run: node runner.mjs
