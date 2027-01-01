@@ -1,5 +1,6 @@
-# Trains the AeroSLM code model for ~5.5 hours, four times a day, on GitHub's free runners.
-# Checkpoints and training data live in a private Hugging Face repo (secret HF_TOKEN, variable CHECKPOINT_REPO).
+# Trains AeroSLM models for ~5.5 hours, four times a day, on GitHub's free runners, taking turns:
+# the code model and the main chat model. Checkpoints (and every version, until 40 GB of the free 100 GB
+# private storage are left) and training data live in a private Hugging Face repo.
 name: Train AeroSLM
 
 on:
@@ -7,6 +8,9 @@ on:
     - cron: "15 */6 * * *"
   workflow_dispatch:
     inputs:
+      model:
+        description: "Model to train (code or chat; empty = take turns)"
+        default: ""
       minutes:
         description: "Training minutes"
         default: "320"
@@ -29,8 +33,8 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           CHECKPOINT_REPO: ${{ vars.CHECKPOINT_REPO }}
-          ROUNDS: "1"
+          MODEL: ${{ inputs.model }}
           ROUND_MINUTES: ${{ inputs.minutes || '320' }}
           UPLOAD_MINUTES: "60"
-          TRAIN_ARGS: "--code-mb 80 --crawled 0 --nemotron-mb 0 --openfrontier-rows 0 --structured 0 --fineweb-mb 0 --dict-chunks 0 --batch 128 --workers 4"
+          KEEP_UNTIL_GB: "60"
         run: node runner.mjs
