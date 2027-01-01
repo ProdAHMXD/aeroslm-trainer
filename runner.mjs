@@ -38,6 +38,10 @@ function upload(reason) {
     try {
       const model = JSON.parse(fs.readFileSync(MODEL, "utf8"));
       const info = { steps: model.steps, validLoss: model.meta?.validLoss ?? model.validLoss, trainedAt: new Date().toISOString(), reason };
+      // The hosting laptop trains too (train-forever.mjs): never replace a copy that is further ahead.
+      const current = await downloadFile({ repo, path: "status.json", credentials });
+      const cloudSteps = current ? JSON.parse(await current.text()).steps : 0;
+      if (cloudSteps >= info.steps) { log(`Cloud copy is ahead (${cloudSteps} steps), not uploading ${info.steps}.`); return; }
       await uploadFiles({
         repo, credentials, commitTitle: `Checkpoint: ${info.steps} steps (${reason})`,
         files: [
